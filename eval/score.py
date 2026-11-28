@@ -63,6 +63,18 @@ def score_beats(truth_hits, found, tolerance=0.035):
     return hit, len(truth_hits), len(found), errors
 
 
+def in_singers_octave(truth_notes, outs):
+    """Real people hum the melody in whatever octave suits their voice (often one lower than
+    the reference). Move the answer key by whole octaves to the singer's register, judged from
+    the median pitch they produced, so an octave choice is not scored as every note wrong."""
+    found = [n["pitch"] for path in outs for n in load(path).get("notes", [])]
+    if not found:
+        return truth_notes
+    gap = statistics.median(found) - statistics.median(n["pitch"] for n in truth_notes)
+    octaves = max(-2, min(2, int(round(gap / 12.0))))
+    return [dict(n, pitch=n["pitch"] + 12 * octaves) for n in truth_notes]
+
+
 def collect(data_dir, out_dir, tolerance):
     hum = defaultdict(lambda: [0, 0, 0, 0])          # (level, config) -> correct, truth, found, timed
     beat = defaultdict(lambda: [0, 0, 0, []])        # (leak, kind) -> hit, truth, found, errors
@@ -75,6 +87,8 @@ def collect(data_dir, out_dir, tolerance):
         if outs and "singer" in truth:
             singers[truth["mode"]].add(truth["singer"])
             takes[truth["mode"]] += 1
+            if truth["mode"] == "hum":
+                truth = dict(truth, notes=in_singers_octave(truth["notes"], outs))
         for out_path in outs:
             config = os.path.basename(out_path)[len(case) + 1:-5]
             found = load(out_path).get("notes", [])
@@ -94,7 +108,8 @@ def real_section(hum, beat, singers, takes):
              "Recorded with `eval/record_real.py`: each person hears a melody (or is given a drum pattern),",
              "then performs it with the panel's own count-in and metronome, wearing headphones. The answer",
              "key is what they were asked to perform, so these numbers include their own pitch and timing",
-             "mistakes: it is what a beginner would see in REAPER.", ""]
+             "mistakes: it is what a beginner would see in REAPER. Humming in a different octave from the",
+             "reference (common for lower voices) is not counted as wrong; the answer key moves by whole octaves.", ""]
     names = {"semitone": "Round to nearest semitone only", "autokey": "+ auto-detected key snapping",
              "setkey": "+ key set by the user"}
     if hum:

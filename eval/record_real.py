@@ -115,7 +115,10 @@ def record_with_helper(raw_path, beatbox, tonic, minor, total_beats):
         args.append("beatbox")
     env = dict(os.environ, AI_DAW_KEEP_RAW="1")
     process = subprocess.Popen(args, env=env)
-    last, beats_heard, deadline = "", 0, time.time() + 60 + total_beats * BEAT
+    # Stop by the clock, one spare beat after the last note, measured from the moment the
+    # helper reports the first beat. (Counting status changes was unreliable: a read can
+    # land mid-update, which counted beats twice and cut takes off halfway.)
+    last, go_time, deadline = "", None, time.time() + 60 + total_beats * BEAT
     try:
         while process.poll() is None and time.time() < deadline:
             try:
@@ -123,18 +126,18 @@ def record_with_helper(raw_path, beatbox, tonic, minor, total_beats):
                     text = handle.read().strip()
             except OSError:
                 text = ""
-            if text != last:
+            if text and text != last:
                 last = text
                 if text.startswith("countdown"):
                     print("  count-in:", text.split("\n")[-1], flush=True)
-                elif text.startswith("listening"):
-                    beats_heard += 1
-                    if beats_heard == 1:
-                        print("  go!", flush=True)
-                    if beats_heard > total_beats:          # one spare beat after the last note
-                        open(stop, "w").close()
+                elif text.startswith("listening") and go_time is None:
+                    go_time = time.time()
+                    print("  go!", flush=True)
                 elif text.startswith("error"):
                     print("  helper:", text.replace("\n", " "))
+            if go_time is not None and time.time() - go_time >= (total_beats + 1) * BEAT:
+                if not os.path.exists(stop):
+                    open(stop, "w").close()
             time.sleep(0.005)
         if process.poll() is None:
             open(stop, "w").close()
@@ -145,6 +148,28 @@ def record_with_helper(raw_path, beatbox, tonic, minor, total_beats):
         shutil.rmtree(work, ignore_errors=True)
     if not os.path.exists(raw_path) or os.path.getsize(raw_path) < 640:
         sys.exit("No audio was recorded. Check microphone access for Terminal in System Settings.")
+    seconds = os.path.getsize(raw_path) / 2 / 8000.0
+    expected = total_beats * BEAT + (BEATS_PER_BAR * BEAT if beatbox else 0)
+    if seconds < expected * 0.9:
+        os.remove(raw_path)
+        sys.exit("The take was cut short (%.1f s of %.1f s), so it was not saved. Please try again." % (seconds, expected))
+
+
+def output_is_speakers():
+    """True when sound plays through the Mac's own speakers, so the click would reach the mic."""
+    try:
+        text = subprocess.run(["system_profiler", "SPAudioDataType"], capture_output=True,
+                              text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    device = ""
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.endswith(":") and not stripped.startswith(("Audio", "Devices")):
+            device = stripped
+        if "Default Output Device: Yes" in stripped:
+            return "Speakers" in device
+    return False
 
 
 def simulate(raw_path, truth):
@@ -197,7 +222,8 @@ def record_hum(singer, shift, simulated):
         play_reference(notes)
         while input("Hear it again? [y/N] ").strip().lower() == "y":
             play_reference(notes)
-        input("After 4 count-in clicks, hum it back: one note every 2 clicks. Press Enter to start.")
+        input("After 4 count-in clicks, hum it back: one note every 2 clicks, in whatever octave is\n"
+              "comfortable for you. Press Enter to start.")
         record_with_helper(raw, False, tonic, minor, len(notes) * NOTE_BEATS)
     with open(os.path.join(REAL, case + ".truth.json"), "w") as handle:
         json.dump(truth, handle)
@@ -256,6 +282,10 @@ def main():
         return
     if not args.singer.replace("_", "").isalnum():
         sys.exit("Use a short id such as p1 for --singer.")
+    if not args.simulate and output_is_speakers():
+        print("Sound is playing through the Mac's speakers, so the metronome will leak into the mic.")
+        if input("Plug in headphones first. Continue anyway? [y/N] ").strip().lower() != "y":
+            return
     for _ in range(args.takes):
         if args.mode == "hum":
             record_hum(args.singer, args.shift, args.simulate)

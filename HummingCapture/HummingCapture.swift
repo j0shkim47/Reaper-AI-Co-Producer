@@ -660,7 +660,8 @@ final class HummingCaptureDelegate: NSObject, NSApplicationDelegate {
         roundedNotes = mergeNeighbours(roundedNotes, maxGap: 12)
 
         let forcedTonic: Int? = keyTonic.map { keyIsMinor ? ($0 + 3) % 12 : $0 }  // minor uses its relative major's notes
-        if roundToKey && (roundedNotes.count >= 4 || forcedTonic != nil) {
+        // (Needs at least one note: with a project key set and nothing hummed, the list is empty.)
+        if roundToKey && !roundedNotes.isEmpty && (roundedNotes.count >= 4 || forcedTonic != nil) {
             let majorScale: Set<Int> = [0, 2, 4, 5, 7, 9, 11]   // minor keys share notes with their relative major
             var bestTonic = 0
             var bestScore = -Double.infinity
