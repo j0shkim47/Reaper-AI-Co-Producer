@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>VoiceCapture</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.reaperai.voicecapture</string>
+	<key>CFBundleName</key>
+	<string>REAPER AI Voice Input</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>REAPER AI Assistant listens to your spoken music commands while voice input is active.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>REAPER AI Assistant converts your spoken music commands into text for you to review.</string>
+</dict>
+</plist>

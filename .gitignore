@@ -1,0 +1,21 @@
+# Build output (rebuilt by build_helpers.sh)
+*.app/
+build_log.txt
+
+# Generated evaluation data (recreate with: python3 eval/make_data.py)
+eval/data/*.raw
+eval/data/out/
+eval/data/manifest.tsv
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# Real-voice test recordings (people's voices): never commit these
+eval/real/
+
+# Local Claude Code settings
+.claude/settings.local.json
